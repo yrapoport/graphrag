@@ -43,6 +43,12 @@ fixed ontology (structured outputs), so the graph has both precise metadata edge
 LLM-extracted edges. Every node and edge keeps its `origin` and its `source_document_ids` (lineage),
 which the Graph-First pattern relies on.
 
+Extracted names are resolved against the existing graph (exact name, known aliases, then a unique
+first-and-last-name match for people, so "Herbert A. Simon" joins "Herbert Simon"). Relationships that
+break the ontology (wrong direction or labels) are rejected, and extracted entities that end up with no
+relationship at all are dropped. The committed snapshot has about 4,900 nodes and 8,000 relationships,
+of which about 2,600 are LLM-extracted; a full extraction run costs well under a dollar with Claude Haiku.
+
 Ontology: `Person`, `Organization`, `Award`, `Concept`, `Country`, `Paper`, with relationships
 `WON`, `WORKED_AT`, `EDUCATED_AT`, `STUDENT_OF`, `CITIZEN_OF`, `WORKS_ON`, `DEVELOPED`,
 `COLLABORATED_WITH`, `FOUNDED`, `INFLUENCED`, `PART_OF`, `LOCATED_IN`, `AUTHORED`, `HAS_TOPIC`.

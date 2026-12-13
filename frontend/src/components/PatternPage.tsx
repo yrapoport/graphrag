@@ -23,21 +23,24 @@ type LearnTab = "how" | "tradeoffs" | "when";
 
 function LearnPanel({ pattern }: { pattern: PatternInfo }) {
   const [tab, setTab] = useState<LearnTab>("how");
+  const [open, setOpen] = useState(true);
+  const pick = (t: LearnTab) => { setTab(t); setOpen(true); };
   return (
-    <section className="learn card">
+    <section className={`learn card ${open ? "" : "collapsed"}`}>
       <div className="tabs">
-        <button className={tab === "how" ? "active" : ""} onClick={() => setTab("how")}>How it works</button>
-        <button className={tab === "tradeoffs" ? "active" : ""} onClick={() => setTab("tradeoffs")}>Pros &amp; cons</button>
-        <button className={tab === "when" ? "active" : ""} onClick={() => setTab("when")}>When to use it</button>
+        <button className={open && tab === "how" ? "active" : ""} onClick={() => pick("how")}>How it works</button>
+        <button className={open && tab === "tradeoffs" ? "active" : ""} onClick={() => pick("tradeoffs")}>Pros &amp; cons</button>
+        <button className={open && tab === "when" ? "active" : ""} onClick={() => pick("when")}>When to use it</button>
+        <button className="link-btn collapse-btn" onClick={() => setOpen(!open)}>{open ? "Collapse" : "Expand"}</button>
       </div>
-      {tab === "how" && (
+      {!open ? null : tab === "how" && (
         <ol className="how">
           {pattern.how_it_works.map((item) => (
             <li key={item.title}><strong>{item.title}.</strong> {item.text}</li>
           ))}
         </ol>
       )}
-      {tab === "tradeoffs" && (
+      {open && tab === "tradeoffs" && (
         <div className="tradeoffs">
           <div>
             <h4 className="pro">Pros</h4>
@@ -49,7 +52,7 @@ function LearnPanel({ pattern }: { pattern: PatternInfo }) {
           </div>
         </div>
       )}
-      {tab === "when" && <p className="when">{pattern.when_to_use}</p>}
+      {open && tab === "when" && <p className="when">{pattern.when_to_use}</p>}
     </section>
   );
 }
@@ -189,7 +192,7 @@ export default function PatternPage(props: Props) {
         ))}
         <div ref={bottomRef} />
 
-        <div className="composer card">
+        <div className={`composer card ${messages.length > 0 ? "compact" : ""}`}>
           <div className="samples">
             {pattern.samples.map((s) => (
               <button key={s.question} className={`sample ${s.kind}`} title={s.why} disabled={busy} onClick={() => submit(s.question)}>

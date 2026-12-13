@@ -46,6 +46,7 @@ function visEdge(edge: GraphEdge) {
 export default function GraphPanel({ message }: { message: ChatMessage | null }) {
   const container = useRef<HTMLDivElement>(null);
   const network = useRef<Network | null>(null);
+  const fitPending = useRef(false);
   const nodesDs = useRef(new DataSet<ReturnType<typeof visNode>>());
   const edgesDs = useRef(new DataSet<ReturnType<typeof visEdge>>());
   const [extra, setExtra] = useState<{ messageId: string | null; nodes: Record<string, GraphNode>; edges: Record<string, GraphEdge> }>(
@@ -69,6 +70,13 @@ export default function GraphPanel({ message }: { message: ChatMessage | null })
         layout: { improvedLayout: true },
       },
     );
+    // Zoom to fit once the layout settles after new data arrives (not after the user drags or zooms).
+    network.current.on("stabilized", () => {
+      if (fitPending.current) {
+        fitPending.current = false;
+        network.current?.fit({ animation: { duration: 300, easingFunction: "easeInOutQuad" } });
+      }
+    });
     return () => network.current?.destroy();
   }, []);
 
@@ -97,6 +105,7 @@ export default function GraphPanel({ message }: { message: ChatMessage | null })
     edgesDs.current.update(edges.map(visEdge));
     const keepEdges = new Set(edges.map((e) => e.id));
     edgesDs.current.remove(edgesDs.current.getIds().filter((id) => !keepEdges.has(String(id))));
+    fitPending.current = true;
   }, [allNodes, allEdges, message?.focus]);
 
   const expand = async (node: GraphNode) => {
@@ -126,7 +135,9 @@ export default function GraphPanel({ message }: { message: ChatMessage | null })
         <h3>Retrieved subgraph</h3>
         <span className="muted small">{nodeCount} nodes · {edgeCount} edges</span>
       </div>
-      <div className="graph-canvas" ref={container}>
+      <div className="graph-canvas">
+        {/* vis-network owns this element and clears its children, so React must not render inside it. */}
+        <div className="graph-network" ref={container} />
         {nodeCount === 0 && (
           <div className="graph-empty">
             {message
