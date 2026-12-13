@@ -179,6 +179,9 @@ def build(raw: dict, graph: GraphBuilder) -> dict[str, str]:
         return eid
 
     award_id = thing(TURING_AWARD, "Award", "Turing Award", "Annual prize of the ACM, often called the Nobel Prize of computing")
+    for alias in ("A.M. Turing Award", "A. M. Turing Award", "ACM Turing Award", "ACM A.M. Turing Award",
+                  "ACM A. M. Turing Award"):
+        graph.add_alias(award_id, alias)  # so LLM-extracted mentions merge into this node
 
     for row in raw["laureates"]:
         qid = _qid(row["p"]["value"])
