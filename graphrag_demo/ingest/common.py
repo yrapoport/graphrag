@@ -287,9 +287,10 @@ def _merge(a: list[str], b: list[str]) -> list[str]:
 
 
 def _write_jsonl(path: Path, rows: Iterable[dict]) -> None:
-    with gzip.open(path, "wt", encoding="utf-8") as f:
+    # mtime=0 keeps the files byte-identical when the content has not changed (clean git diffs).
+    with open(path, "wb") as raw, gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as gz:
         for row in rows:
-            f.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+            gz.write((json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8"))
 
 
 def _read_jsonl(path: Path) -> Iterable[dict]:
