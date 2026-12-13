@@ -81,13 +81,18 @@ INFO = PatternInfo(
                 "reading text: legal documents of one subsidiary, manuals for one sub-assembly, papers of one author.",
     samples=[
         Sample("What do Yoshua Bengio's arXiv papers say about attention mechanisms?", "strength",
-               "Graph: Bengio -AUTHORED-> papers. Text search runs only inside those papers."),
+               "Graph: Bengio -AUTHORED-> papers. Text search runs only inside those papers. AUTHORED is arXiv "
+               "metadata, so the sparse graph gives the same answer: the Sparse Graph corollary in action."),
         Sample("What did Turing laureates who worked at Bell Labs build there?", "strength",
-               "Graph finds the Bell Labs people; text search reads only their biographies."),
+               "Graph: Bell Labs <-WORKED_AT- people -DEVELOPED-> systems; text search reads only their documents. "
+               "Switch to the sparse graph: DEVELOPED edges exist only from LLM extraction, the traversal finds "
+               "nothing and the global fallback takes over."),
         Sample("What reinforcement learning ideas appear in Richard Sutton's papers?", "strength",
-               "Filter by authorship, then semantic search."),
+               "Filter by authorship, then semantic search inside his papers."),
         Sample("What did Ada Lovelace's papers say about neural networks?", "weakness",
-               "No such node or edge: the filter is empty and the pattern must fall back."),
+               "There is no Ada Lovelace node, so only 'Neural Networks' becomes an entry node and the traversal "
+               "returns other people's papers. The filter is not empty, just wrong, so the global fallback never "
+               "triggers: Graph-First is only as good as the graph."),
     ],
     knobs=[
         Knob("density", "Graph density", "select", "dense",
@@ -185,8 +190,25 @@ async def run(question: str, settings: dict[str, Any], tracer: Tracer) -> None:
                     nodes.setdefault(node["id"], node)
                 for edge in row["edges"]:
                     edges.setdefault(edge["id"], edge)
+            if len(ids) > 1 and rows:
+                # Facts linking the traversed nodes to the other entry nodes (e.g. Person -WON-> Turing Award),
+                # so the synthesis can tell which targets satisfy every part of the question.
+                links = await db.read(
+                    f"""
+                    MATCH (a)-[r]-(b) WHERE a.id IN $path AND b.id IN $ids AND a.id <> b.id
+                      AND ($dense OR r.origin <> 'llm')
+                    RETURN DISTINCT {edge_map('r')} AS edge LIMIT 200
+                    """,
+                    {"path": list(nodes), "ids": ids, "dense": dense},
+                )
+                link_edges = {row["edge"]["id"]: row["edge"] for row in links}
+                edges = link_edges | {k: v for k, v in edges.items() if k not in link_edges}
+                step.add("text", f"{len(link_edges)} relationships link the traversed nodes to the entry nodes.",
+                         "Links to entry nodes")
             doc_ids: list[str] = []
-            for target in targets or matched:
+            # Zero hops: the entry nodes' own documents. Otherwise only the traversal targets: if the
+            # traversal finds nothing, the filter is empty and the global fallback takes over.
+            for target in targets if hops else matched:
                 for doc in target.get("source_document_ids") or []:
                     if doc not in doc_ids:
                         doc_ids.append(doc)
@@ -218,7 +240,7 @@ async def run(question: str, settings: dict[str, Any], tracer: Tracer) -> None:
     async with tracer.step("synthesis", "LLM synthesis"):
         graph_text = ""
         if settings["graph_context"] and edges:
-            graph_text = graph_context(list(nodes.values()), list(edges.values())[:40])
+            graph_text = graph_context(list(nodes.values()), list(edges.values())[:80])
         await synthesize(question, chunk_context=chunks_context(chunks), graph_context=graph_text, extra=caveat)
 
 

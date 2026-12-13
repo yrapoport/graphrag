@@ -66,9 +66,11 @@ INFO = PatternInfo(
                "Mix of narrative (text) and facts (graph)."),
         Sample("How are Geoffrey Hinton and Yann LeCun connected?", "strength", "Graph relationships plus context."),
         Sample("Which awards did Whitfield Diffie receive and what was his key contribution?", "strength",
-               "Award list from the graph, contribution from text."),
+               "Award list from the graph, contribution from text. With 'Vector only' the answer finds about 3 "
+               "awards instead of about 10."),
         Sample("What is a convolutional neural network?", "weakness",
-               "Vector search alone would do; the graph adds tokens without adding value."),
+               "Vector search alone would do. The graph stream adds an extra LLM call and roughly 60% more prompt "
+               "tokens for the same answer (compare with 'Vector only')."),
     ],
     knobs=[
         Knob("streams", "Retrieval streams", "select", "both", "Turn one stream off to see what the other contributes",

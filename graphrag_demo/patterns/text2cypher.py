@@ -106,21 +106,32 @@ INFO = PatternInfo(
     samples=[
         Sample("How many Turing Award laureates are there in the graph?", "strength", "Pure aggregation."),
         Sample("Which universities educated the most Turing Award laureates?", "strength", "Group-by and count over relationships."),
-        Sample("What is the shortest advisor chain between Geoffrey Hinton and Yoshua Bengio?", "strength", "Shortest path."),
+        Sample("What is the shortest advisor chain between E. Allen Emerson and Alonzo Church?", "strength",
+               "Shortest path over STUDENT_OF edges: Emerson, Clarke, Constable, Kleene, Church."),
         Sample("At what average age did laureates win the Turing Award?", "strength", "Arithmetic over properties."),
-        Sample("How many doctoral students did Hinton supervise?", "weakness",
-               "Surname only: strict name match fails unless entity hints are on."),
+        Sample("How many doctoral students did Martin Hellman supervise?", "weakness",
+               "The node is stored under Wikidata's label 'Martin Edward Hellman'. The strict query matches nothing "
+               "and confidently returns 0. Turn on 'Entity hints' and the count comes back right."),
         Sample("Why is Geoffrey Hinton considered a pioneer of deep learning?", "weakness",
-               "A 'why' question needs text, not rows."),
+               "The graph can list what he developed and which awards he won, but not the story behind them: "
+               "the answer is a list of facts, not an explanation. Compare with Parallel Hybrid."),
     ],
     knobs=[
-        Knob("few_shot", "Few-shot examples", "bool", True, "Include example question/Cypher pairs in the prompt"),
-        Knob("self_correction", "Self-correction loop", "bool", True, "Retry with the database error when a query fails"),
+        Knob("few_shot", "Few-shot examples", "bool", True,
+             "Include example question/Cypher pairs in the prompt. A strong model rarely needs them for syntax; "
+             "they mainly pin down conventions (e.g. how a laureate is identified) and cost about 800 input tokens"),
+        Knob("self_correction", "Self-correction loop", "bool", True,
+             "Retry with the database error when a query fails (rare with a strong model, common with weaker ones)"),
         Knob("max_attempts", "Max attempts", "int", 3, "Query generation attempts with self-correction", 1, 5),
         Knob("entity_hints", "Entity hints (Vector Graph Search)", "bool", False,
              "Before generating Cypher, match names in the question to real node names via embeddings"),
     ],
 )
+
+
+def _all_zero(rows: list[dict[str, Any]]) -> bool:
+    values = [v for row in rows for v in row.values()]
+    return bool(values) and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v == 0 for v in values)
 
 
 async def _result_graph(rows: list[dict[str, Any]], extra_ids: list[str], cypher: str = "") -> tuple[list, list]:
@@ -199,6 +210,9 @@ async def run(question: str, settings: dict[str, Any], tracer: Tracer) -> None:
                 if not rows:
                     step.add("text", "Empty result. A strict query returns nothing when names or labels do not "
                                      "match the data exactly (try the 'Entity hints' knob).", "Note")
+                elif _all_zero(rows):
+                    step.add("text", "Every number in the result is 0. A count over a name that does not match any "
+                                     "node exactly also returns 0 (try the 'Entity hints' knob).", "Note")
                 break
             except Exception as exc:  # syntax or runtime error from the database
                 error = str(getattr(exc, "message", None) or exc).split("\n")[0][:500]

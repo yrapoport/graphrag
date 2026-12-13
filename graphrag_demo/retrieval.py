@@ -153,7 +153,7 @@ async def semantic_node_search(text: str, k: int = 3, label: str | None = None) 
 async def resolve_entities(
     mentions: list[Mention],
     semantic_fallback: bool = True,
-    min_score: float = 0.85,
+    min_score: float = 0.9,  # calibrated: true matches score >= 0.92, look-alike names 0.80 to 0.86
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Map mentions to graph nodes. Returns (matched nodes, a per-mention log)."""
     exact = {row["key"]: row["node"] for row in await strict_match([m.name for m in mentions])}
