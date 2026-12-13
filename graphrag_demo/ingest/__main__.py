@@ -14,7 +14,7 @@ import argparse
 import asyncio
 import sys
 
-from .. import db
+from .. import db, llm
 from ..config import get_settings
 from . import arxiv, extract, load, wikidata, wikipedia
 from .common import SNAPSHOT_DIR, GraphBuilder
@@ -34,6 +34,8 @@ async def build_graph(refresh: bool, use_llm: bool) -> GraphBuilder:
         if not get_settings().api_key_configured:
             sys.exit("No API key in config.yaml. Add one, or run with --no-llm for a metadata-only graph.")
         await extract.extract_all(graph)
+        for model, usage in llm.USAGE.items():
+            print(f"  usage {model}: {usage}")
     else:
         print("[4/4] Skipping LLM extraction (--no-llm)")
     print("  graph:", graph.summary())

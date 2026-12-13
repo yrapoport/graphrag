@@ -60,6 +60,7 @@ async def health() -> dict[str, Any]:
         "api_key": settings.api_key_configured,
         "main_model": settings.anthropic.main_model,
         "fast_model": settings.anthropic.fast_model,
+        "usage": llm.USAGE,  # tokens per model since the server started
     }
 
 

@@ -25,8 +25,18 @@ def _sparql(client, query: str) -> list[dict]:
 
     def produce() -> list[dict]:
         started = time.time()
-        response = get_with_retry(client, ENDPOINT, params={"query": query, "format": "json"})
-        rows = response.json()["results"]["bindings"]
+        for attempt in range(4):
+            response = get_with_retry(client, ENDPOINT, params={"query": query, "format": "json"})
+            try:
+                rows = response.json()["results"]["bindings"]
+                break
+            except ValueError:
+                # The endpoint streams results and cuts the body off when the query
+                # hits its server-side timeout; the next attempt is usually faster.
+                if attempt == 3:
+                    raise
+                print("  wikidata: truncated response, retrying")
+                time.sleep(5 * (attempt + 1))
         print(f"  wikidata: {len(rows)} rows in {time.time() - started:.1f}s")
         time.sleep(1.0)  # be polite to the public endpoint
         return rows

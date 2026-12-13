@@ -65,16 +65,24 @@ def _messages_api(kwargs: dict[str, Any]):
     return c.beta.messages if "betas" in kwargs else c.messages
 
 
-def _record(usage: Any) -> None:
-    tracer = current_tracer()
-    if tracer is None or usage is None:
+# Process-wide token usage per model: {model: {"input", "cache_write", "cache_read", "output", "calls"}}.
+USAGE: dict[str, dict[str, int]] = {}
+
+
+def _record(usage: Any, model: str = "") -> None:
+    if usage is None:
         return
-    tokens_in = (
-        (usage.input_tokens or 0)
-        + (getattr(usage, "cache_creation_input_tokens", 0) or 0)
-        + (getattr(usage, "cache_read_input_tokens", 0) or 0)
-    )
-    tracer.record_usage(tokens_in, usage.output_tokens or 0)
+    cache_write = getattr(usage, "cache_creation_input_tokens", 0) or 0
+    cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
+    totals = USAGE.setdefault(model or "unknown", dict.fromkeys(("input", "cache_write", "cache_read", "output", "calls"), 0))
+    totals["input"] += usage.input_tokens or 0
+    totals["cache_write"] += cache_write
+    totals["cache_read"] += cache_read
+    totals["output"] += usage.output_tokens or 0
+    totals["calls"] += 1
+    tracer = current_tracer()
+    if tracer is not None:
+        tracer.record_usage((usage.input_tokens or 0) + cache_write + cache_read, usage.output_tokens or 0)
 
 
 def _check_stop(message: Any) -> None:
@@ -129,7 +137,7 @@ async def complete(
             message = await stream.get_final_message()
     except anthropic.APIError as exc:
         raise _wrap_api_error(exc) from exc
-    _record(message.usage)
+    _record(message.usage, message.model)
     _check_stop(message)
     return "".join(b.text for b in message.content if b.type == "text").strip()
 
@@ -158,7 +166,7 @@ async def structured(
         )
     except anthropic.APIError as exc:
         raise _wrap_api_error(exc) from exc
-    _record(response.usage)
+    _record(response.usage, response.model)
     _check_stop(response)
     if response.parsed_output is None:
         raise LLMError("Claude returned no structured output (the response may have hit max_tokens).")
@@ -191,7 +199,7 @@ async def stream_answer(
             message = await stream.get_final_message()
     except anthropic.APIError as exc:
         raise _wrap_api_error(exc) from exc
-    _record(message.usage)
+    _record(message.usage, message.model)
     _check_stop(message)
     return "".join(parts)
 
@@ -230,6 +238,6 @@ async def agent_turn(
             message = await stream.get_final_message()
     except anthropic.APIError as exc:
         raise _wrap_api_error(exc) from exc
-    _record(message.usage)
+    _record(message.usage, message.model)
     _check_stop(message)
     yield "message", message
