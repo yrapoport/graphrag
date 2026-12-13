@@ -162,3 +162,17 @@ def test_traversal_cypher_directions():
     assert "(n)-[r1:WORKED_AT]->(x1)<-[r2:WON]-(x2)" in cypher
     assert "($dense OR r1.origin <> 'llm') AND ($dense OR r2.origin <> 'llm')" in cypher
     assert is_read_only(cypher)
+
+
+def test_person_resolution_ignores_initials_and_middle_names():
+    graph = GraphBuilder()
+    graph.add_entity(Entity(id="wd:1", label="Person", name="Herbert Simon", origin="wikidata"))
+    graph.add_entity(Entity(id="wd:2", label="Person", name="Martin Hellman", origin="wikidata"))
+    graph.add_entity(Entity(id="wd:3", label="Person", name="H. Christopher Longuet-Higgins", origin="wikidata"))
+    assert graph.resolve("Herbert A. Simon", "Person") == "wd:1"
+    assert graph.resolve("Martin Edward Hellman") == "wd:2"
+    assert graph.resolve("Christopher Longuet-Higgins", "Person") == "wd:3"
+    assert graph.resolve("Herbert A. Simon", "Concept") is None
+    # Ambiguous first + last name: refuse rather than guess.
+    graph.add_entity(Entity(id="wd:4", label="Person", name="Herbert B. Simon", origin="wikidata"))
+    assert graph.resolve("Herbert C. Simon", "Person") is None

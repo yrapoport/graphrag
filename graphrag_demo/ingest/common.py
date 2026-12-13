@@ -74,6 +74,13 @@ def normalize_name(name: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def person_key(name: str) -> str | None:
+    """First and last name without initials or middle names: 'H. Christopher Longuet-Higgins'
+    -> 'christopher higgins'. None for single-word names (too ambiguous)."""
+    tokens = [t for t in normalize_name(name).split() if len(t) > 1]
+    return f"{tokens[0]} {tokens[-1]}" if len(tokens) >= 2 else None
+
+
 def slug(text: str) -> str:
     return normalize_name(text).replace(" ", "-")[:80]
 
@@ -128,7 +135,8 @@ class GraphBuilder:
     """Accumulates entities, relations, documents and chunks with de-duplication.
 
     Entity resolution is deliberately simple and deterministic: exact match on
-    the normalized name or a known alias. Every element keeps the list of
+    the normalized name or a known alias, then (for people only) a unique match
+    on first and last name, so 'Herbert A. Simon' finds 'Herbert Simon'. Every element keeps the list of
     documents it was derived from (lineage, Challenge 3 in the article).
     """
 
@@ -139,6 +147,7 @@ class GraphBuilder:
         self.chunks: dict[str, Chunk] = {}
         self._by_name: dict[tuple[str, str], str] = {}  # (label, normalized name) -> id
         self._by_name_any: dict[str, str] = {}  # normalized name -> id (first wins)
+        self._by_person_key: dict[str, set[str]] = {}  # "first last" -> person ids
 
     # entities
     def add_entity(self, entity: Entity) -> Entity:
@@ -157,7 +166,13 @@ class GraphBuilder:
             if key:
                 self._by_name.setdefault((entity.label, key), entity.id)
                 self._by_name_any.setdefault(key, entity.id)
+            self._index_person(entity, name)
         return entity
+
+    def _index_person(self, entity: Entity, name: str) -> None:
+        pkey = person_key(name) if entity.label == "Person" else None
+        if pkey:
+            self._by_person_key.setdefault(pkey, set()).add(entity.id)
 
     def add_alias(self, entity_id: str, alias: str) -> None:
         entity = self.entities.get(entity_id)
@@ -168,6 +183,7 @@ class GraphBuilder:
             entity.aliases.append(alias)
         self._by_name.setdefault((entity.label, key), entity_id)
         self._by_name_any.setdefault(key, entity_id)
+        self._index_person(entity, alias)
 
     def resolve(self, name: str, label: str | None = None) -> str | None:
         key = normalize_name(name)
@@ -179,8 +195,14 @@ class GraphBuilder:
             other = self._by_name_any.get(key)
             if other and self.entities[other].label == label:
                 return other
-            return None
-        return self._by_name_any.get(key)
+            return self._resolve_person(name) if label == "Person" else None
+        return self._by_name_any.get(key) or self._resolve_person(name)
+
+    def _resolve_person(self, name: str) -> str | None:
+        """'Martin Edward Hellman' -> 'Martin Hellman', only when exactly one person matches."""
+        pkey = person_key(name)
+        candidates = self._by_person_key.get(pkey, set()) if pkey else set()
+        return next(iter(candidates)) if len(candidates) == 1 else None
 
     def add_doc_to_entity(self, entity_id: str, document_id: str) -> None:
         entity = self.entities.get(entity_id)

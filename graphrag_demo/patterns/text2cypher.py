@@ -8,6 +8,7 @@ self-correction, and a cheaper model turns the raw rows into prose.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -122,9 +123,10 @@ INFO = PatternInfo(
 )
 
 
-async def _result_graph(rows: list[dict[str, Any]], extra_ids: list[str]) -> tuple[list, list]:
-    """Visualize a tabular result: find graph nodes named in the rows."""
-    names: list[str] = []
+async def _result_graph(rows: list[dict[str, Any]], extra_ids: list[str], cypher: str = "") -> tuple[list, list]:
+    """Visualize a tabular result: find graph nodes named in the rows, plus the
+    nodes the query itself names (so a count over a node still shows that node)."""
+    names: list[str] = re.findall(r"'([^'\n]{2,100})'", cypher)
 
     def collect(value: Any) -> None:
         if isinstance(value, str) and 1 < len(value) < 120:
@@ -208,7 +210,7 @@ async def run(question: str, settings: dict[str, Any], tracer: Tracer) -> None:
                 ]
                 rows = None
 
-    nodes, edges = await _result_graph(rows or [], hint_ids)
+    nodes, edges = await _result_graph(rows or [], hint_ids, cypher)
     await tracer.graph(nodes, edges, focus=hint_ids)
 
     async with tracer.step("format", "LLM response formatter (fast model)") as step:

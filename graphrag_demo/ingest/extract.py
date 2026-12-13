@@ -54,6 +54,10 @@ Rules:
 - Extract only facts that the text states explicitly.
 - Use full canonical names. Resolve pronouns and surnames to the full name of the person they refer to.
 - Every relation must connect two entities from your entities list, and the direction must match the ontology.
+- STUDENT_OF is only for a doctoral (PhD) student and their doctoral advisor. Family ties (son, \
+grandson, descendant), postdocs, mentors and colleagues are NOT STUDENT_OF.
+- COLLABORATED_WITH only when the text says the two people worked or published together.
+- Skip family relationships entirely: they are not in the ontology.
 - Prefer specific, notable entities: skip vague ones such as "researchers" or "the university".
 - Keep descriptions short (under 20 words)."""
 
