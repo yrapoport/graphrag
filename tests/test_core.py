@@ -188,3 +188,19 @@ def test_prune_orphans_keeps_connected_and_metadata_nodes():
     assert graph.prune_orphans("llm") == 1
     assert set(graph.entities) == {"wd:1", "llm:a", "wd:2"}
     assert graph.resolve("RSA") is None
+
+
+def test_reviewed_wrong_relations_are_rejected():
+    from graphrag_demo.ingest.extract import Extraction, _apply
+
+    graph = GraphBuilder()
+    graph.add_entity(Entity(id="wd:1", label="Person", name="Whitfield Diffie", origin="wikidata"))
+    graph.add_entity(Entity(id="wd:2", label="Person", name="Martin Edward Hellman", origin="wikidata"))
+    extraction = Extraction.model_validate({
+        "entities": [{"name": "Whitfield Diffie", "type": "Person", "description": ""},
+                     {"name": "Martin Hellman", "type": "Person", "description": ""}],
+        "relations": [{"source": "Whitfield Diffie", "type": "STUDENT_OF", "target": "Martin Hellman"},
+                      {"source": "Whitfield Diffie", "type": "COLLABORATED_WITH", "target": "Martin Hellman"}],
+    })
+    assert _apply(graph, extraction, "wiki:1") == (1, 1)
+    assert {r.type for r in graph.relations.values()} == {"COLLABORATED_WITH"}

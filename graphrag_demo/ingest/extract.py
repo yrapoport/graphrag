@@ -18,10 +18,19 @@ from pydantic import BaseModel, Field
 from .. import llm
 from ..config import get_settings
 from ..ontology import LLM_LABELS, LLM_RELATIONSHIPS, RELATIONSHIPS, ontology_prompt
-from .common import RAW_DIR, Entity, GraphBuilder, Relation, slug, stable_hash
+from .common import RAW_DIR, Entity, GraphBuilder, Relation, normalize_name, slug, stable_hash
 
 EntityType = Literal[tuple(LLM_LABELS)]  # type: ignore[valid-type]
 RelationType = Literal[tuple(LLM_RELATIONSHIPS)]  # type: ignore[valid-type]
+
+# Extracted relationships that a human reviewed and found wrong. Prompt rules cannot catch every
+# case, so known errors are rejected at build time (by the resolved entity names) and stay out of
+# the graph on every re-extraction. Keep the reason next to each entry.
+REJECTED_RELATIONS: dict[tuple[str, str, str], str] = {
+    ("Whitfield Diffie", "STUDENT_OF", "Martin Edward Hellman"):
+        "Diffie worked with Hellman at Stanford but never completed a doctorate; STUDENT_OF means doctoral advising.",
+}
+_REJECTED = {(normalize_name(s), t, normalize_name(o)) for s, t, o in REJECTED_RELATIONS}
 
 WINDOW_CHARS = 6000
 CACHE_DIR = RAW_DIR / "extract"
@@ -122,6 +131,10 @@ def _apply(graph: GraphBuilder, extraction: Extraction, doc_id: str) -> tuple[in
         ):
             dropped += 1  # wrong direction / unknown entity: refuse rather than corrupt the ontology
             continue
+        key = (normalize_name(graph.entities[source].name), rel.type, normalize_name(graph.entities[target].name))
+        if key in _REJECTED:
+            dropped += 1  # reviewed and known to be wrong
+            continue
         graph.add_relation(Relation(source, target, rel.type, "llm", [doc_id]))
         added += 1
     return added, dropped
@@ -162,7 +175,7 @@ async def extract_all(graph: GraphBuilder) -> None:
     for doc_id, extraction in results:  # applied in a stable order for reproducible ids
         a, d = _apply(graph, extraction, doc_id)
         added, dropped = added + a, dropped + d
-    print(f"  extract: {added} relations added, {dropped} rejected by the ontology check")
+    print(f"  extract: {added} relations added, {dropped} rejected (ontology check or reviewed corrections)")
     print(f"  extract: {graph.prune_orphans('llm')} extracted entities without any relationship dropped")
 
 
