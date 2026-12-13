@@ -29,6 +29,8 @@ RelationType = Literal[tuple(LLM_RELATIONSHIPS)]  # type: ignore[valid-type]
 REJECTED_RELATIONS: dict[tuple[str, str, str], str] = {
     ("Whitfield Diffie", "STUDENT_OF", "Martin Edward Hellman"):
         "Diffie worked with Hellman at Stanford but never completed a doctorate; STUDENT_OF means doctoral advising.",
+    ("Yann LeCun", "STUDENT_OF", "Geoffrey Hinton"):
+        "LeCun was Hinton's postdoc in Toronto; his doctoral advisor was Maurice Milgram in Paris.",
 }
 _REJECTED = {(normalize_name(s), t, normalize_name(o)) for s, t, o in REJECTED_RELATIONS}
 
