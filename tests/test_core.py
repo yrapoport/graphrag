@@ -176,3 +176,15 @@ def test_person_resolution_ignores_initials_and_middle_names():
     # Ambiguous first + last name: refuse rather than guess.
     graph.add_entity(Entity(id="wd:4", label="Person", name="Herbert B. Simon", origin="wikidata"))
     assert graph.resolve("Herbert C. Simon", "Person") is None
+
+
+def test_prune_orphans_keeps_connected_and_metadata_nodes():
+    graph = GraphBuilder()
+    graph.add_entity(Entity(id="wd:1", label="Person", name="Ron Rivest", origin="wikidata"))
+    graph.add_entity(Entity(id="llm:a", label="Concept", name="RSA algorithm", origin="llm"))
+    graph.add_entity(Entity(id="llm:b", label="Concept", name="RSA", origin="llm"))
+    graph.add_entity(Entity(id="wd:2", label="Concept", name="Cryptography", origin="wikidata"))
+    graph.add_relation(Relation("wd:1", "llm:a", "DEVELOPED", "llm"))
+    assert graph.prune_orphans("llm") == 1
+    assert set(graph.entities) == {"wd:1", "llm:a", "wd:2"}
+    assert graph.resolve("RSA") is None

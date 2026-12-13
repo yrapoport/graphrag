@@ -135,16 +135,21 @@ INFO = PatternInfo(
     when_to_use="Offline, complex, open-ended analytical questions that need deep multi-step reasoning. Generally not "
                 "suitable for real-time chatbots.",
     samples=[
-        Sample("Trace Yoshua Bengio's academic lineage through his advisors, and summarize what each person is known for.",
-               "strength", "Multi-hop traversal plus reading text at each hop."),
+        Sample("Trace Edmund M. Clarke's academic lineage back through his doctoral advisors, and summarize what each "
+               "person is known for.", "strength",
+               "Multi-hop traversal (Clarke, Constable, Kleene, Church, Veblen, ...) plus reading text at each hop."),
         Sample("Which Turing laureates share an institution with Geoffrey Hinton, and what did each of them work on there?",
                "strength", "Unpredictable path: institution -> people -> documents."),
         Sample("Investigate how cryptography research spread across institutions among Turing laureates.", "strength",
                "Open-ended research question."),
-        Sample("What is the RSA algorithm?", "weakness", "One vector search would do; the agent spends many calls."),
+        Sample("What is the RSA algorithm?", "weakness",
+               "One vector search would do. The agent makes several Opus calls and uses about 4x the tokens and twice "
+               "the time of Vector-Only for the same answer."),
     ],
     knobs=[
-        Knob("max_steps", "Max agent turns", "int", 8, "Budget of Reason-Act-Observe turns", 2, 15),
+        Knob("max_steps", "Max agent turns", "int", 8,
+             "Budget of Reason-Act-Observe turns. On the last turn tools are disabled and the agent must answer "
+             "with what it has", 2, 15),
     ],
 )
 

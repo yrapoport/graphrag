@@ -33,7 +33,9 @@ INFO = PatternInfo(
     when_to_use="Simple explanations, summaries and definitions.",
     samples=[
         Sample("What is backpropagation?", "strength", "A definition lives in a single chunk."),
-        Sample("How many Turing laureates worked at Bell Labs?", "weakness", "Needs counting across documents."),
+        Sample("How many Turing laureates worked at Bell Labs?", "weakness",
+               "Needs counting across documents. The best chunk only says 'five Turing Awards were given for work "
+               "done at Bell Labs', which is not the same thing. Try it with Text-to-Cypher."),
     ],
     knobs=[Knob("top_k", "Top-K chunks", "int", 6, "How many chunks to retrieve", 1, 15)],
 )

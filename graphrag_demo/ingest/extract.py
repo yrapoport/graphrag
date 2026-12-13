@@ -163,6 +163,7 @@ async def extract_all(graph: GraphBuilder) -> None:
         a, d = _apply(graph, extraction, doc_id)
         added, dropped = added + a, dropped + d
     print(f"  extract: {added} relations added, {dropped} rejected by the ontology check")
+    print(f"  extract: {graph.prune_orphans('llm')} extracted entities without any relationship dropped")
 
 
 def dump_example(graph: GraphBuilder) -> str:

@@ -82,13 +82,15 @@ INFO = PatternInfo(
     when_to_use="User-facing enterprise chatbots and generic search bars, where questions vary greatly in structure "
                 "and intent. If you cannot predict what users will ask, use a router.",
     samples=[
-        Sample("How many Turing Award laureates were born in the United Kingdom?", "strength", "Expect: cypher."),
+        Sample("How many Turing Award laureates are citizens of the United Kingdom?", "strength", "Expect: cypher."),
         Sample("What is a Bayesian network?", "strength", "Expect: vector."),
         Sample("What do Geoffrey Hinton's arXiv papers say about capsules?", "strength", "Expect: graph_first."),
         Sample("What ideas connect early AI research to today's deep learning?", "strength", "Expect: vector_first."),
         Sample("Compare the careers of Diffie and Hellman and explain their invention.", "strength",
                "Expect: parallel_hybrid."),
-        Sample("Hinton students count?", "weakness", "Terse and ambiguous: the router may misclassify it."),
+        Sample("Cryptography laureates", "weakness",
+               "Terse and ambiguous: the router picks Graph-First with low confidence, and the answer, built from a "
+               "few text chunks, names only some of them. Force the Text-to-Cypher route to get the full list."),
     ],
     knobs=[
         Knob("force_route", "Force route", "select", "auto",
@@ -110,7 +112,9 @@ async def run(question: str, settings: dict[str, Any], tracer: Tracer) -> None:
         if settings["force_route"] != "auto":
             route = settings["force_route"]
             step.add("text", f"Overridden by the user: forced to '{route}' (router chose '{decision.route}').", "Override")
-        step.summary = f"-> {route} ({decision.confidence:.0%})"
+        step.summary = f"-> {decision.route} ({decision.confidence:.0%})"
+        if route != decision.route:
+            step.summary = f"forced -> {route} (router chose {decision.route})"
 
     chosen = ROUTES[route]
     tracer.stage_alias = f"route_{route}"

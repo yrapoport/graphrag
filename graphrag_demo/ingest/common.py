@@ -204,6 +204,20 @@ class GraphBuilder:
         candidates = self._by_person_key.get(pkey, set()) if pkey else set()
         return next(iter(candidates)) if len(candidates) == 1 else None
 
+    def prune_orphans(self, origin: str = "llm") -> int:
+        """Drop entities of one origin that ended up with no relationship. An isolated
+        LLM-extracted node only adds noise: it can win an exact name match over a
+        connected node ('RSA' vs 'RSA algorithm') and then lead nowhere."""
+        connected = {r.source for r in self.relations.values()} | {r.target for r in self.relations.values()}
+        orphans = [eid for eid, e in self.entities.items() if e.origin == origin and eid not in connected]
+        for eid in orphans:
+            del self.entities[eid]
+        removed = set(orphans)
+        self._by_name = {k: v for k, v in self._by_name.items() if v not in removed}
+        self._by_name_any = {k: v for k, v in self._by_name_any.items() if v not in removed}
+        self._by_person_key = {k: ids - removed for k, ids in self._by_person_key.items()}
+        return len(orphans)
+
     def add_doc_to_entity(self, entity_id: str, document_id: str) -> None:
         entity = self.entities.get(entity_id)
         if entity and document_id not in entity.source_document_ids:
