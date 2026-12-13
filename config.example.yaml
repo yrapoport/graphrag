@@ -1,0 +1,34 @@
+# Copy this file to config.yaml and fill in your API key.
+# config.yaml is git-ignored, so the key never ends up in the repository.
+
+anthropic:
+  api_key: "sk-ant-..."            # your Claude API key
+  # Main model: Cypher generation, answer synthesis, the agent.
+  main_model: "claude-opus-5-5"
+  # Fast, cheap model: routing, entity extraction, result formatting.
+  fast_model: "claude-haiku-5-5"
+  # Reasoning effort for the main model (low | medium | high | xhigh | max).
+  main_effort: "medium"
+  fast_effort: "low"
+  # Retry a declined request on a fallback model (server-side fallbacks).
+  refusal_fallbacks: true
+
+neo4j:
+  uri: "bolt://localhost:7687"
+  user: "neo4j"
+  password: "graphrag-demo"
+
+embeddings:
+  model: "BAAI/bge-small-en-v1.5"   # runs locally via fastembed (ONNX, no GPU needed)
+  cache_dir: ".cache/fastembed"
+
+ingest:
+  # Contact info is recommended by the Wikimedia User-Agent policy.
+  user_agent: "graphrag-patterns-demo/1.0 (educational demo)"
+  wikipedia_max_chars: 30000        # cap per article to bound extraction cost
+  arxiv_max_per_author: 40
+  extraction_concurrency: 6
+
+server:
+  host: "127.0.0.1"
+  port: 8000

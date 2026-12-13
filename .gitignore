@@ -1,0 +1,23 @@
+# Secrets: the real config holds the API key
+config.yaml
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Caches and scraped raw data
+.cache/
+data/raw/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+graphrag_demo/static/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.tsbuildinfo
